@@ -1,0 +1,900 @@
+[
+  {
+    "by": "kazinator",
+    "id": 18688639,
+    "kids": [
+      18689501
+    ],
+    "parent": 18687774,
+    "text": "The actions of <i>strtok</i> can easily be coded using <i>strspn</i> and <i>strcspn</i>.<p><a href=\"https:&#x2F;&#x2F;groups.google.com&#x2F;forum&#x2F;message&#x2F;raw?msg=comp.lang.c&#x2F;ZhXAlw6VZsA&#x2F;_Y5evTIkf6kJ\" rel=\"nofollow\">https:&#x2F;&#x2F;groups.google.com&#x2F;forum&#x2F;message&#x2F;raw?msg=comp.lang.c&#x2F;...</a> [2001]<p><a href=\"https:&#x2F;&#x2F;groups.google.com&#x2F;forum&#x2F;message&#x2F;raw?msg=comp.lang.c&#x2F;ff0xFqRPH_Y&#x2F;Cen0mgciXn8J\" rel=\"nofollow\">https:&#x2F;&#x2F;groups.google.com&#x2F;forum&#x2F;message&#x2F;raw?msg=comp.lang.c&#x2F;...</a> [2011 repost]<p><i>strspn(s, bag)</i> calculates the length of the prefix of string <i>s</i> which consists only of the characters in string <i>bag</i>.   <i>strcspn(s, bag)</i> calculates the length of the prefix of <i>s</i> consisting of characters <i>not</i> in <i>bag</i>.<p>The <i>bag</i> is like a one-character regex class; so that is to say <i>strspn(s, &quot;abcd&quot;)</i> is like calculating the length of the token at the front of input <i>s</i> matching the regex [abcd]* , and in the case of <i>strcspn</i>, that becomes [^abcd]* .",
+    "time": 1544886952,
+    "type": "comment"
+  },
+  {
+    "by": "saagarjha",
+    "id": 18689501,
+    "parent": 18688639,
+    "text": "And it\u2019s nicer, since you can pass in a const char * and use it in concurrent code.",
+    "time": 1544897005,
+    "type": "comment"
+  },
+  {
+    "by": "jstimpfle",
+    "id": 18688141,
+    "kids": [
+      18688271,
+      18689065,
+      18688162,
+      18688553,
+      18690463,
+      18690562,
+      18690557,
+      18692444,
+      18688558,
+      18688430
+    ],
+    "parent": 18687774,
+    "text": "strtok is one of the silliest parts of the standard library. (And there are many bad ones). It&#x27;s broken. It&#x27;s not thread safe (yes there is strtok_r). It&#x27;s needlessly hard to use. And it writes zeros to the input array. The latter means it&#x27;s unfit for most use cases, including non-trivial tokenization where you want e.g. to split &quot;a+1&quot; into three tokens.<p>If you program in C please just write those four obvious lines yourself.",
+    "time": 1544877114,
+    "type": "comment"
+  },
+  {
+    "by": "yason",
+    "id": 18688271,
+    "kids": [
+      18688314,
+      18688343,
+      18688706
+    ],
+    "parent": 18688141,
+    "text": "<i>If you program in C please just write those four obvious lines yourself.</i><p>Those are not necessarily obvious lines, there are several pitfalls to avoid, and for that reason strtok() is much longer than four lines. When it comes to the standard library functions strtok() has well-defined behaviour that is easy to reason with and near-magically approaches the string-splitting convenience close to scripting languages.<p>In contrast, an example of truly sickening part of stdlib is converting strings to number. The atoi()&#x2F;atol() family doesn&#x27;t check for errors at all so you want to use strtol(). But the way error checking works in strtol() is so complex that the man page has a specific example of how to do it correctly. All sane programmers quickly write a clean wrapper around strtol() to encode the complexity once. Now, strtok() is nothing like that.<p>In its simplicity, strtok() is quite versatile. A few strtok() calls can easily parse lines like:<p><pre><code>    keyword=value1, value2, value3\n</code></pre>\nthat you might find in configuration files. And I mean truly in just a few lines which you might expect in Python but with C string handling? No.",
+    "time": 1544879795,
+    "type": "comment"
+  },
+  {
+    "by": "jstimpfle",
+    "id": 18688314,
+    "kids": [
+      18692704
+    ],
+    "parent": 18688271,
+    "text": "Here is the musl implementation.<p>&gt; <a href=\"https:&#x2F;&#x2F;github.com&#x2F;esmil&#x2F;musl&#x2F;blob&#x2F;master&#x2F;src&#x2F;string&#x2F;strtok.c\" rel=\"nofollow\">https:&#x2F;&#x2F;github.com&#x2F;esmil&#x2F;musl&#x2F;blob&#x2F;master&#x2F;src&#x2F;string&#x2F;strtok....</a><p>It&#x27;s a bit longer than 4 lines because strtok does things you should not want. If you insist on parsing that configuration line with strtok, go ahead and write that brittle code. It breaks as soon as you want empty strings (try &quot;keyword=value1, , value3&quot; with strtok) or escape sequences or other transformations, or as soon as you want to do something as basic as parsing from a stream instead of a string that is completely in memory.<p>So to clarify, of course you are never done with parsing in 4 lines. But even if it wasn&#x27;t as braindead to overwrite the input string, the functionality strtok provides would not be worth more than 4 lines.",
+    "time": 1544880753,
+    "type": "comment"
+  },
+  {
+    "by": "yason",
+    "id": 18692704,
+    "kids": [
+      18692926
+    ],
+    "parent": 18688314,
+    "text": "So, here&#x27;s that implementation:<p><pre><code>    static char *p;\n    if (!s &amp;&amp; !(s = p)) return NULL;\n    s += strspn(s, sep);\n    if (!*s) return p = 0;\n    p = s + strcspn(s, sep);\n    if (*p) *p++ = 0;\n    else p = 0;\n    return s;\n</code></pre>\nInstead of carrying that code, or something similar, with my source code or my own utility library I&#x27;d much rather have the already debugged version from the standard library.<p>Overwriting the input in C is more efficient than maintaining more internal state and returning a pointer and the length of each token which you would need to strncpy() to get the token into a C string. strtok() does not want to do the initial strdup() for you because only you will know whether your input can already be mutated or whether you need to use a copy.<p>As I pointed in the other reply, strtok() <i>does not break</i> on strings like &quot;keyword=value1,, , value3&quot; unless you skipped RTFM and expect it to do something completely different. And more often than not that&#x27;s exactly what you want when parsing non-computer readable input which you can expect to take a specific form.<p>If you want to handle escape sequences, parse from a stream (without having the option to fgets() the next line into memory), or parse CSV tables without collapsin colunms then you will want to use something more specific to that. Luckily, strtok() was not advertised as a Swiss army knife so it&#x27;s off the hook for specific parsing purposes like those.",
+    "time": 1544960744,
+    "type": "comment"
+  },
+  {
+    "by": "nly",
+    "id": 18688343,
+    "kids": [
+      18692717
+    ],
+    "parent": 18688271,
+    "text": "Unless you&#x27;re using a pre-specified configuration file format (e.g. TOML), then parsing configuration files requires a  general parsing library. This is a non-trivial task requiring a real parser operating over a well-specified grammar. A tokenization pipeline just won&#x27;t cut it.<p>I worked on a project a few years ago that read its custom-format config file in line by line, chopped everything off each line following the first &#x27;#&#x27; character (to support comments), and then trimmed the whitespace. This sounds like a reasonable and elegant approach until you consider that now none of your user controlled fields (via a GUI in our case) can contain the &#x27;#&#x27; character. This effected customers, but nobody ever fixed it.<p>With the tools and languages out there now, there&#x27;s just no excuse for this crap.",
+    "time": 1544881356,
+    "type": "comment"
+  },
+  {
+    "by": "yason",
+    "id": 18692717,
+    "kids": [
+      18697682
+    ],
+    "parent": 18688343,
+    "text": "<i>Unless you&#x27;re using a pre-specified configuration file format (e.g. TOML), then parsing configuration files requires a general parsing library.</i><p>If you have needs that require a general parsing library then why are you criticizing strtok()? It doesn&#x27;t parse XML either, not C source code, nor any unspecified configuration file formats.",
+    "time": 1544960979,
+    "type": "comment"
+  },
+  {
+    "by": "Someone",
+    "id": 18688706,
+    "kids": [
+      18692681
+    ],
+    "parent": 18688271,
+    "text": "&gt; A few strtok() calls can easily parse lines like:<p><pre><code>     keyword=value1, value2, value3\n</code></pre>\nThe challenge with parsing isn\u2019t parsing correct inputs; it\u2019s generating useful error messages and recovering on incorrect inputs such as<p><pre><code>     keyword=,,value1, value2, value3,,,,\n</code></pre>\nor even<p><pre><code>     =keyword=,,value1, value2, value3,,,,\n</code></pre>\n<i>strtok</i> isn\u2019t the best tool for doing that.<p>(Yes, those could be valid inputs, but if they are, chances are they should be parsed differently)",
+    "time": 1544888145,
+    "type": "comment"
+  },
+  {
+    "by": "yason",
+    "id": 18692681,
+    "parent": 18688706,
+    "text": "That&#x27;s what I meant: strtok() is well-defined <i>in what it does</i>. The man page is really short. I don&#x27;t understand people who complain it doesn&#x27;t do something it&#x27;s not supposed to do. Yet it&#x27;s very useful in what it does.<p>Your mileage may vary but it&#x27;s also a common issue having to filter out empty items out of something like &quot;,foo,bar ,,,,baz,,xyzzy,&quot; where you only really want those four words. You will especially encounter this in parsing user input which might have extra whitespace, or badly formed lists of items.<p>Use strtok() to split C strings into tokens delimited by the given set of delimiters. If you want to catch each comma but skip over any whitespace and split at the first &#x27;=&#x27; only, then use something else.<p>Let&#x27;s say if I&#x27;m going to need a configuration file for my program I&#x27;d most certainly start with something I can parse with strtok(). I would really need very specific needs to warrant a more complex format that would require a more sophisticated parser in which case using one would be a no-brainer.",
+    "time": 1544960007,
+    "type": "comment"
+  },
+  {
+    "by": "simias",
+    "id": 18689065,
+    "kids": [
+      18689187,
+      18690761,
+      18689157
+    ],
+    "parent": 18688141,
+    "text": "I use strtok_r from time to time, it does the job if you have a mutable input. Of course having to write zeroes is a bit cumbersome but it&#x27;s one of the drawbacks of C-style strings.<p>The plain truth is that string handling in C is a huge pain in the ass no matter how you look at it. Splitting, concatenating, regex-ing... All of that is a huge pain in C. If you need to write a high-performance parser then it might be worth it but if you&#x27;re just parsing a fancy command line format and performances don&#x27;t matter it&#x27;s just incredibly frustrating and error prone.<p>Rust fares better here because its str type is not NUL-terminated but actually keeps track of the length separately which makes it significantly more flexible and versatile. Of course you could do that in C but you&#x27;ll be incompatible with any code dealing with native C-strings.<p>And of course you make one mistake and you have a buffer overflow vulnerability...<p>So yeah, if you program in C please use strtok_r if applicable, otherwise considering offloading the parsing to an other part of your application written in a language better suited for that and hand over binary data to the C library. If everything else fails then consider handwriting your parser and may god be with you. Oh and if your grammar is complex enough to warrant it, there&#x27;s always lex&#x2F;yacc.",
+    "time": 1544892062,
+    "type": "comment"
+  },
+  {
+    "by": "Matthias247",
+    "id": 18689187,
+    "kids": [
+      18689305
+    ],
+    "parent": 18689065,
+    "text": "&gt; The plain truth is that string handling in C is a huge pain in the ass no matter how you look at it.<p>It is. And it\u2019s not even only Cs fault. 80% of it is bad API Design. Strings could be accepted as a struct consisting of a pointer and a length, aka string_view. And there could be some manipulation functions around it. That would make those APIs a lot more flexible (one no longer needs to care whether things are null terminated and there would be less pointless copies).<p>For these reasons my estimate in the meantime is that the average C program which uses stdlib functions is less efficient than an implementation in another language, even though the authors would claim otherwise (its C, it must be fast).",
+    "time": 1544893647,
+    "type": "comment"
+  },
+  {
+    "by": "paavoova",
+    "id": 18689305,
+    "kids": [
+      18689371
+    ],
+    "parent": 18689187,
+    "text": "What happens if you truncate your string? You lose information about buffer size. So now you need to store two sizes for such strings to be useful, string size and buffer size, which is 16 bytes for size_t on 64-bit systems. On top of that, strings are no longer arrays. So either the language would have to incorporate first class support for these strings, or you&#x27;ll have people extracting the string pointer from the struct to perform indexing operations on themselves.",
+    "time": 1544895070,
+    "type": "comment"
+  },
+  {
+    "by": "WalterBright",
+    "id": 18690761,
+    "parent": 18689065,
+    "text": "One of the big performance wins of the D programming language over C is that arrays are length terminated instead of 0 terminated, so you can &quot;slice&quot; strings to get substrings, rather than allocate&#x2F;copy&#x2F;zero (and then get the free in the right place!).",
+    "time": 1544913564,
+    "type": "comment"
+  },
+  {
+    "by": "paavoova",
+    "id": 18689157,
+    "kids": [
+      18689532,
+      18689204
+    ],
+    "parent": 18689065,
+    "text": "&gt; but you&#x27;ll be incompatible with any code dealing with native C-strings<p>Not entirely, see <a href=\"https:&#x2F;&#x2F;github.com&#x2F;antirez&#x2F;sds\" rel=\"nofollow\">https:&#x2F;&#x2F;github.com&#x2F;antirez&#x2F;sds</a><p>Basically, you have a header storing length, etc, but still null terminate, so library functions like strlen are none the wiser.",
+    "time": 1544893288,
+    "type": "comment"
+  },
+  {
+    "by": "saagarjha",
+    "id": 18689532,
+    "parent": 18689157,
+    "text": "You lose the ability to pass create zero-cost slices, though. C++11 actually implements strings like this, but iterators allow you to pass in parts of the string as necessary.",
+    "time": 1544897340,
+    "type": "comment"
+  },
+  {
+    "by": "the_duke",
+    "id": 18689204,
+    "parent": 18689157,
+    "text": "Nim (the programming language) implements strings this way, AFAIK, with the same reason: to be  easily compatible with the C ecosystem.",
+    "time": 1544893816,
+    "type": "comment"
+  },
+  {
+    "by": "nly",
+    "id": 18688162,
+    "kids": [
+      18688243,
+      18688829
+    ],
+    "parent": 18688141,
+    "text": "Much of libc is terrible from an API design perspective, even given the limitations of C as a language.<p>libc has somehow managed to hit the sweet spot and have APIs that are both inconvenient to use properly, <i>and</i> perform poorly.",
+    "time": 1544877843,
+    "type": "comment"
+  },
+  {
+    "by": "agumonkey",
+    "id": 18688243,
+    "kids": [
+      18688265,
+      18688253
+    ],
+    "parent": 18688162,
+    "text": "any attempt has been made to build a nicer foundational C&#x2F;OS library since ?",
+    "time": 1544879293,
+    "type": "comment"
+  },
+  {
+    "by": "jstimpfle",
+    "id": 18688265,
+    "kids": [
+      18689212,
+      18688859
+    ],
+    "parent": 18688243,
+    "text": "There are of course tons of code on the net, but there is no need to standardize another grab-bag of bad API calls. If you need a batteries-included library you use python or similar. If you write in C, you care so much that you largely avoid the standard library and design your code from the ground up.",
+    "time": 1544879701,
+    "type": "comment"
+  },
+  {
+    "by": "nly",
+    "id": 18688253,
+    "kids": [
+      18689252
+    ],
+    "parent": 18688243,
+    "text": "BSD has some minor improvements to libc. There&#x27;s also glib.<p>Generally though, C is just a terrible language to do anything other than write extremely low level routines in. You should probably just never use strtok() and go straight to something like Ragel or re2c for building high performance tokenizers... then call those from a higher level language.",
+    "time": 1544879529,
+    "type": "comment"
+  },
+  {
+    "by": "nwmcsween",
+    "id": 18688829,
+    "parent": 18688162,
+    "text": "libc aka ISO, POSIX, GNU wasn&#x27;t designed it was more or less evolved from what was in use.",
+    "time": 1544889346,
+    "type": "comment"
+  },
+  {
+    "by": "tails4e",
+    "id": 18688553,
+    "kids": [
+      18694124,
+      18690812,
+      18688777
+    ],
+    "parent": 18688141,
+    "text": "strncat is another good example. It&#x27;s a buffer overflow waiting to happen, and worse it&#x27;s the &#x27;safe&#x27; version of strcat. The trick is the parameter you pass is not the length of the destination buffer, but the remaining length of the destination buffer. Most people really want the behaviour of strlcat.",
+    "time": 1544885277,
+    "type": "comment"
+  },
+  {
+    "by": "rurban",
+    "id": 18694124,
+    "parent": 18688553,
+    "text": "Nope, the safe versions of strcat are strcat_s and strncat_s, with bounds check and ensured NULL termination.\nstrlcat does no bounds check.",
+    "time": 1544982448,
+    "type": "comment"
+  },
+  {
+    "by": "loeg",
+    "id": 18690812,
+    "parent": 18688553,
+    "text": "glibc&#x27;s continued resistance to adding strlcat and strlcpy is a travesty. :-(",
+    "time": 1544914610,
+    "type": "comment"
+  },
+  {
+    "by": "jstimpfle",
+    "id": 18688777,
+    "kids": [
+      18688820,
+      18689487
+    ],
+    "parent": 18688553,
+    "text": "I&#x27;d say just use memcpy.",
+    "time": 1544888850,
+    "type": "comment"
+  },
+  {
+    "by": "tptacek",
+    "id": 18688820,
+    "kids": [
+      18689002
+    ],
+    "parent": 18688777,
+    "text": "How does that help? You have the same bookkeeping problem with memcpy as you do with strncat.",
+    "time": 1544889261,
+    "type": "comment"
+  },
+  {
+    "by": "tails4e",
+    "id": 18689487,
+    "parent": 18688777,
+    "text": "Sure, however the problem I&#x27;m highlighting is most programmers are not aware this std library function is not like the other str[n] functions. There are plenty of solutions, but it was an objectively poor decision to define strncat the way it was.",
+    "time": 1544896891,
+    "type": "comment"
+  },
+  {
+    "by": "hermitdev",
+    "id": 18690463,
+    "kids": [
+      18690484
+    ],
+    "parent": 18688141,
+    "text": "There are valuable use cases where this matters. For example, parsing FIX messages in finance, this allows you to parse the tag&#x2F;value pairs with no memory allocations, which matters in low latency HFT applications.",
+    "time": 1544909703,
+    "type": "comment"
+  },
+  {
+    "by": "quotemstr",
+    "id": 18690484,
+    "parent": 18690463,
+    "text": "If you want speed, just build a lexer with ragel [1]. It&#x27;s hard to go faster than a DFA.<p>[1] <a href=\"http:&#x2F;&#x2F;www.colm.net&#x2F;open-source&#x2F;ragel&#x2F;\" rel=\"nofollow\">http:&#x2F;&#x2F;www.colm.net&#x2F;open-source&#x2F;ragel&#x2F;</a>",
+    "time": 1544910049,
+    "type": "comment"
+  },
+  {
+    "by": "Gibbon1",
+    "id": 18690562,
+    "parent": 18688141,
+    "text": "&gt; And it writes zeros to the input array.<p>If you pass strtok_r a const string it can and will bus fault in some systems. This happens when it tries to write a &#x2F;0 to the input string. Being an old crusty firmware guy I&#x27;m not sailing on good cargo cult ship HMS Immutability, but generating side effects in your input data stream is terrible.<p>There is no way to back up&#x2F;undo when using strtok_r. When your parsing involves a decision tree that kinda sucks.",
+    "time": 1544910978,
+    "type": "comment"
+  },
+  {
+    "by": "avar",
+    "id": 18690557,
+    "kids": [
+      18692827
+    ],
+    "parent": 18688141,
+    "text": "&gt; it writes zeros to the input array [which] means it&#x27;s unfit for most use cases[...]<p>Other issues with strtok() aside, this seems like a silly reason to discount a standard library function. If you don&#x27;t want your input munged you can strdup() it. It&#x27;s rare to find a C program that&#x27;s so specialized that the performance hit of a strdup() would be unacceptable in a case where strtok() could otherwise have been used.",
+    "time": 1544910903,
+    "type": "comment"
+  },
+  {
+    "by": "jstimpfle",
+    "id": 18692827,
+    "parent": 18690557,
+    "text": "It would be wasteful to duplicate the input string which includes so much garbage. I would rather just go through the input string and append token by token to the output string, terminated with a single NUL.",
+    "time": 1544963712,
+    "type": "comment"
+  },
+  {
+    "by": "Hypergraphe",
+    "id": 18692444,
+    "parent": 18688141,
+    "text": "Agreed, I basically avoid using strtok because of that. Why would you write zeros in my input...",
+    "time": 1544954276,
+    "type": "comment"
+  },
+  {
+    "by": "fredmorcos",
+    "id": 18688558,
+    "kids": [
+      18688643
+    ],
+    "parent": 18688141,
+    "text": "strtok is there for things like and similar to &#x2F;etc&#x2F;hosts and &#x2F;etc&#x2F;fstab",
+    "time": 1544885311,
+    "type": "comment"
+  },
+  {
+    "by": "ygra",
+    "id": 18688643,
+    "kids": [
+      18688979
+    ],
+    "parent": 18688558,
+    "text": "Or have those file formats been designed around having to parse them in a C program?",
+    "time": 1544887042,
+    "type": "comment"
+  },
+  {
+    "by": "fredmorcos",
+    "id": 18688979,
+    "parent": 18688643,
+    "text": "Could be. I don&#x27;t know which one came first.",
+    "time": 1544890937,
+    "type": "comment"
+  },
+  {
+    "by": "fanf2",
+    "id": 18688430,
+    "kids": [
+      18688490
+    ],
+    "parent": 18688141,
+    "text": "Use strcspn() instead",
+    "time": 1544882914,
+    "type": "comment"
+  },
+  {
+    "by": "jstimpfle",
+    "id": 18688490,
+    "kids": [
+      18689013,
+      18688801
+    ],
+    "parent": 18688430,
+    "text": "<p><pre><code>    Token tok;\n    start_token(&amp;tok);\n    for (;;) {\n        int c = look_next_char();\n        if ((&#x27;A&#x27; &lt;= c &amp;&amp; c &lt;= &#x27;Z&#x27;) ||\n            (&#x27;a&#x27; &lt;= c &amp;&amp; c &lt;= &#x27;z&#x27;)) {  &#x2F;* or whatever test *&#x2F;\n            consume_char();\n            add_to_token(tok, c);\n        } else {\n            break;\n        }\n    }\n    end_token(tok);\n</code></pre>\nDone. There&#x27;s no point in going through a weird API.",
+    "time": 1544884168,
+    "type": "comment"
+  },
+  {
+    "by": "torstenvl",
+    "id": 18689013,
+    "kids": [
+      18689063
+    ],
+    "parent": 18688490,
+    "text": "You&#x27;ve not only hard-coded your tokenization rules inside your logic, but you&#x27;ve managed to make it break on anything non-ASCII. I suppose you consider isalpha() to have a weird API?",
+    "time": 1544891313,
+    "type": "comment"
+  },
+  {
+    "by": "tptacek",
+    "id": 18688801,
+    "parent": 18688490,
+    "text": "strcspn is ANSI C90.",
+    "time": 1544889060,
+    "type": "comment"
+  },
+  {
+    "by": "stochastic_monk",
+    "id": 18688495,
+    "parent": 18687774,
+    "text": "I recommend ksplit&#x2F;ksplit_core from  Heng Li\u2019s excellent klib kstring.{h,c}[0]. It modifies the string in-place, adding null terminators, and provides a list of offsets into the string. This gives you the flexibility of accessing tokens by index without paying costs of copying or memory \nallocation.<p>[0] <a href=\"https:&#x2F;&#x2F;github.com&#x2F;attractivechaos&#x2F;klib\" rel=\"nofollow\">https:&#x2F;&#x2F;github.com&#x2F;attractivechaos&#x2F;klib</a>",
+    "time": 1544884223,
+    "type": "comment"
+  },
+  {
+    "by": "lixtra",
+    "id": 18688201,
+    "kids": [
+      18688428
+    ],
+    "parent": 18687774,
+    "text": "I have an obsession with unsafe example code:<p><pre><code>  strcpy(str,&quot;abc,def,ghi&quot;);\n  token = strtok(str,&quot;,&quot;);\n  printf(&quot;%s \\n&quot;,token);\n</code></pre>\nEven if the author knows how many tokens are returned I would prefer a check for NULL here since a good fraction might not read further than this bad example.",
+    "time": 1544878595,
+    "type": "comment"
+  },
+  {
+    "by": "enriquto",
+    "id": 18688428,
+    "kids": [
+      18689485
+    ],
+    "parent": 18688201,
+    "text": "&gt; I have an obsession with unsafe example code:<p>It is perfectly OK for example code to be unsafe.  You do not wear a parachute when you learn to fly using a simulator.  You realize that things will become more serious and complicated in the future, but you have to start with something simple and unsafe, no big deal.  Otherwise you will never see the consequences of unsafe code in simple cases.",
+    "time": 1544882885,
+    "type": "comment"
+  },
+  {
+    "by": "bqe",
+    "id": 18689485,
+    "kids": [
+      18689542
+    ],
+    "parent": 18688428,
+    "text": "I think you underestimate how many people blindly copy examples without understanding them. Safe example code results in more correct programs.",
+    "time": 1544896860,
+    "type": "comment"
+  },
+  {
+    "by": "enriquto",
+    "id": 18689542,
+    "parent": 18689485,
+    "text": "&gt; I think you underestimate how many people blindly copy examples without understanding them.  Safe example code results in more correct programs.<p>Even if this is true, the reasoning here is disturbingly short-sighted.  Copying code that you do not understand is unacceptable behavior, and I&#x27;d say the sooner it blows up in your face, the better.  The goal of code examples is to illustrate how things work in a simplified way, and code without error checks is often easier to understand at first.  Imagine a hello world with all the possible error checks.  That would be incomprehensible.",
+    "time": 1544897458,
+    "type": "comment"
+  },
+  {
+    "by": "jfries",
+    "id": 18688010,
+    "kids": [
+      18688299,
+      18688203,
+      18688477
+    ],
+    "parent": 18687774,
+    "text": "Well, yes, using strtok works if the data happens to be structured in a certain simple way.\nVery often you want to do something more advanced though, and using regex for matching tokens is then necessary.",
+    "time": 1544873522,
+    "type": "comment"
+  },
+  {
+    "by": "johnisgood",
+    "id": 18688299,
+    "kids": [
+      18689613
+    ],
+    "parent": 18688010,
+    "text": "I do not believe that using regex is necessary. I have parsed a lot of code in my life and regex was not a necessity.",
+    "time": 1544880511,
+    "type": "comment"
+  },
+  {
+    "by": "GordonS",
+    "id": 18689613,
+    "parent": 18688299,
+    "text": "Agreed. Regex can make parsing code <i>much</i> more succinct and easiet to grok (although usually at a small performance cost). So not &quot;necessary&quot;, but it can be really useful.",
+    "time": 1544898337,
+    "type": "comment"
+  },
+  {
+    "by": "jstimpfle",
+    "id": 18688203,
+    "kids": [
+      18688690,
+      18688645,
+      18690643
+    ],
+    "parent": 18688010,
+    "text": "You don&#x27;t really use regex in C. You just write a few simple loops. Look up the lexer of the programming language of your choice.",
+    "time": 1544878611,
+    "type": "comment"
+  },
+  {
+    "by": "barrkel",
+    "id": 18688690,
+    "kids": [
+      18688697
+    ],
+    "parent": 18688203,
+    "text": "Most lexers are state machines, either explicit with tables (like you get from lex) or implicit with program counter (with loops and switches). Those state machines implement matchers for regular languages; they&#x27;re effectively hand-coded implementations of regular expression matching.<p>Regular expressions don&#x27;t show up outside the spec, sure; but if you&#x27;re writing the code (for implicit state machine), you need to know exactly where you are in the regular language that defines the tokens to write good code. Writing a regex matcher in code like this is like writing code in assembly - mentally, you&#x27;re mapping to a different set of concepts all the time.",
+    "time": 1544887883,
+    "type": "comment"
+  },
+  {
+    "by": "jstimpfle",
+    "id": 18688697,
+    "kids": [
+      18689309,
+      18689117
+    ],
+    "parent": 18688690,
+    "text": "Yes. I don&#x27;t think anyone is disagreeing here.<p>If you&#x27;re implying that we should then use a regex implementation instead: Coding up a lexer (for a mainstream programming language) using simple counter increments and such is not a lot of work. It has the advantage that it results in faster code (unless you&#x27;re going for real heavy machinery) and that you can easily code up additional transformations. For example, how would you parse string literals (including escape sequences) with a regex?",
+    "time": 1544887971,
+    "type": "comment"
+  },
+  {
+    "by": "dahart",
+    "id": 18688645,
+    "kids": [
+      18688689
+    ],
+    "parent": 18688203,
+    "text": "&gt; Yout don\u2019t really use regex in C.<p>Speak for yourself. There\u2019s a POSIX standard for regex that is more than 30 years old &amp; a GNU implementation that comes with gcc. C++ has regex in the standard library.",
+    "time": 1544887066,
+    "type": "comment"
+  },
+  {
+    "by": "jstimpfle",
+    "id": 18688689,
+    "kids": [
+      18688788,
+      18689154
+    ],
+    "parent": 18688645,
+    "text": "&quot;You&quot; used like &quot;one&quot;, or &quot;in common practice it isn&#x27;t really used&quot;. It&#x27;s just not in C&#x27;s spirit to use canned libraries. Such use cases have long been transferred to Python and other languages. Sure, there is a regex API in the C standard library. I&#x27;d bet not even grep uses it.<p>The one use-case I&#x27;m envisioning is quickly exposing POSIX conformant regexen to the command-line.",
+    "time": 1544887883,
+    "type": "comment"
+  },
+  {
+    "by": "int_19h",
+    "id": 18690643,
+    "kids": [
+      18690725
+    ],
+    "parent": 18688203,
+    "text": "Lexer generators are pretty popular in C land. I mean, there&#x27;s Yacc, obviously. And then there&#x27;s more low-level stuff like re2c.",
+    "time": 1544911741,
+    "type": "comment"
+  },
+  {
+    "by": "tptacek",
+    "id": 18690725,
+    "parent": 18690643,
+    "text": "Yacc is a parser generator, not a scanner generator. You meant lex&#x2F;flex.",
+    "time": 1544913066,
+    "type": "comment"
+  },
+  {
+    "by": "colejohnson66",
+    "id": 18688477,
+    "kids": [
+      18688659
+    ],
+    "parent": 18688010,
+    "text": "I wrote a tokenizer for a language I\u2019m creating, and all I needed was read character and peek character from an iterator",
+    "time": 1544883856,
+    "type": "comment"
+  },
+  {
+    "by": "barrkel",
+    "id": 18688659,
+    "kids": [
+      18689242,
+      18689483
+    ],
+    "parent": 18688477,
+    "text": "Guess what? You wrote a state machine (DFA most likely) in code, where the program counter represents the state. There is in all probability (if your language is sane), a 1:1 correspondence between the code you wrote and the regular grammar of your tokens. You implemented a regular language matcher, i.e. a regex matcher, but in code rather than via a regular expression language interpreter or compiler.<p>Typical pattern:<p><pre><code>    start = p;\n    while (isspace(*p) &amp;&amp; p &lt; eof) &#x2F;&#x2F; [ ]*\n        ++p;\n    if (p == eof) return EOF;\n    if (is_ident_start(*p)) { &#x2F;&#x2F; [a-z]\n       ++p;\n       while (is_ident(*p)) &#x2F;&#x2F; [a-z0-9]*\n           ++p;\n       set_token(p, p - start);\n       return IDENT;\n    } else if (is_number(*p)) { &#x2F;&#x2F; [0-9]\n       ++p;\n       while (is_number(*p)) &#x2F;&#x2F; [0-9]*\n           ++p;\n       set_token(p, p - start);\n       return NUMBER;\n    } &#x2F;&#x2F; etc.\n</code></pre>\nCorresponds to:<p><pre><code>    IDENT ::= [a-z][a-z0-9]* ;\n    NUMBER ::= [0-9][0-9]* ;\n    SPACE ::= [ ]* ;\n\n    TOKEN ::= SPACE (IDENT | NUMBER) ;\n</code></pre>\nInline those nonterminals, and guess what - regular expression!",
+    "time": 1544887270,
+    "type": "comment"
+  },
+  {
+    "by": "jstimpfle",
+    "id": 18689242,
+    "parent": 18688659,
+    "text": "That works until you need your own implementation of ++p;. Now wiring up that implementation to a generic library is already more work than just doing it all yourself. Not even considering the integration costs of the library into the sources and the build.<p>And you cannot really do <i>transformation</i> instead of only <i>matching</i> with RE. Those are needed already in simple cases like string and number literals. Now your code will look more like<p><pre><code>    %{\n    #include &quot;y.tab.h&quot;\n    int num_lines = 1;\n    int comment_mode=0;\n    int stack =0;\n    %}\n    digit ([0-9])\n    integer ({digit}+)\n    float_num ({digit}+\\.{digit}+)\n    %%\n    {integer} {  &#x2F;&#x2F;deal with integer \n                    printf(&quot;#%d: NUM:&quot;,num_lines); ECHO;printf(&quot;\\n&quot;);\n                    yylval.Integer = atoi(yytext);\n                    return INT;\n                   }\n    {float_num} {&#x2F;&#x2F; deal with float\n                     printf(&quot;#%d: NUM:&quot;,num_lines);ECHO;printf(&quot;\\n&quot;);\n                     yylval.Float = atof(yytext);\n                     return FLOAT;\n                     }\n    \\n         { ++num_lines; }\n    .          if(strcmp(yytext,&quot; &quot;))ECHO;\n    %%\n    int yywrap() {\n    return 1;\n    }</code></pre>\n(copied from stackoverflow). And that&#x27;s <i>before preprocessing</i>. Yeah. Thanks, but no thanks.",
+    "time": 1544894346,
+    "type": "comment"
+  },
+  {
+    "by": "jcranberry",
+    "id": 18689483,
+    "parent": 18688659,
+    "text": "You could say the same about strtok--it would be trivial to create a regular grammar expressing whatever your code is lexing. However, by looking at it from this perspective it removes the distinction not just between a hand rolled lexer and a regex matching library, but also between those and using strtok. There would be no point in having this conversation.",
+    "time": 1544896799,
+    "type": "comment"
+  },
+  {
+    "by": "graycat",
+    "id": 18688254,
+    "parent": 18687774,
+    "text": "A lot of experience shows that the string tokenization in Open Object Rexx is darned useful.  E.g., for many years, IBM&#x27;s internal computing was from about 3600 <i>mainframe</i> computers around the world running VM&#x2F;CMS with a lot of <i>service machines</i> written in Rexx.  Rexx is no toy but a powerful, polished, scripting language and really good at handling strings.<p>A little example of some Rexx code with some string parsing is in<p><a href=\"https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=18648999\" rel=\"nofollow\">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=18648999</a>",
+    "time": 1544879534,
+    "type": "comment"
+  },
+  {
+    "by": "pasokan",
+    "id": 18688021,
+    "kids": [
+      18688047,
+      18688095
+    ],
+    "parent": 18687774,
+    "text": "It used to be that gcc will warn against strtok and recommend strsep instead. Do not know what the status is today",
+    "time": 1544873667,
+    "type": "comment"
+  },
+  {
+    "by": "tinus_hn",
+    "id": 18688047,
+    "kids": [
+      18688060,
+      18688158,
+      18688257
+    ],
+    "parent": 18688021,
+    "text": "Strtok is not thread safe and can\u2019t be made thread safe without changing the API. You should not use it.",
+    "time": 1544874344,
+    "type": "comment"
+  },
+  {
+    "by": "morbusfonticuli",
+    "id": 18688060,
+    "kids": [
+      18688140
+    ],
+    "parent": 18688047,
+    "text": "&gt; Strtok is not thread safe and can\u2019t be made thread safe without changing the API. You should not use it.<p>Well, there is already a thread-safe variant [0]:\n&gt; The strtok() function uses a static buffer while parsing, so it&#x27;s not thread safe. Use strtok_r() if this matters to you.<p>[0] <a href=\"https:&#x2F;&#x2F;linux.die.net&#x2F;man&#x2F;3&#x2F;strtok_r\" rel=\"nofollow\">https:&#x2F;&#x2F;linux.die.net&#x2F;man&#x2F;3&#x2F;strtok_r</a>",
+    "time": 1544874794,
+    "type": "comment"
+  },
+  {
+    "by": "seba_dos1",
+    "id": 18688140,
+    "kids": [
+      18688414
+    ],
+    "parent": 18688060,
+    "text": "...with different API :P",
+    "time": 1544877054,
+    "type": "comment"
+  },
+  {
+    "by": "heinrichhartman",
+    "id": 18688158,
+    "kids": [
+      18688388,
+      18688188
+    ],
+    "parent": 18688047,
+    "text": "Well, strtok could use thread local variables to store intermediate state, to make it threadsafe while maintaining the same API. Not saying this is a good idea, but technically it would work, no?",
+    "time": 1544877729,
+    "type": "comment"
+  },
+  {
+    "by": "nly",
+    "id": 18688388,
+    "parent": 18688158,
+    "text": "You could, but that would change the behaviour of existing programs. It might well be that there are well-defined programs out there that use strtok across separate, but properly synchronized, threads.<p>This is why it&#x27;s crucial to get APIs right first time.",
+    "time": 1544882176,
+    "type": "comment"
+  },
+  {
+    "by": "Sharlin",
+    "id": 18688188,
+    "kids": [
+      18688317
+    ],
+    "parent": 18688158,
+    "text": "Yes, as long as you can guarantee that there\u2019s only one tokenization going on per thread at a time.",
+    "time": 1544878417,
+    "type": "comment"
+  },
+  {
+    "by": "zakk",
+    "id": 18688257,
+    "kids": [
+      18688309
+    ],
+    "parent": 18688047,
+    "text": "That\u2019s not a good reason not to use it.<p>A function can be not thread-safe and still safe to use in single-threaded programs.<p>The point is that strtok is not a good choice even for single-threaded code.",
+    "time": 1544879549,
+    "type": "comment"
+  },
+  {
+    "by": "johnisgood",
+    "id": 18688309,
+    "kids": [
+      18688417
+    ],
+    "parent": 18688257,
+    "text": "&gt; The point is that strtok is not a good choice even for single-threaded code.<p>Why isn&#x27;t it a good choice exactly? Could you sum it up?",
+    "time": 1544880666,
+    "type": "comment"
+  },
+  {
+    "deleted": true,
+    "id": 18688095,
+    "parent": 18688021,
+    "time": 1544875943,
+    "type": "comment"
+  },
+  {
+    "by": "caf",
+    "id": 18688093,
+    "kids": [
+      18688200,
+      18688126
+    ],
+    "parent": 18687774,
+    "text": "Note though that strsep() is not as portable, because it is an extension to standard C.",
+    "time": 1544875883,
+    "type": "comment"
+  },
+  {
+    "by": "tptacek",
+    "id": 18688200,
+    "kids": [
+      18688544
+    ],
+    "parent": 18688093,
+    "text": "It&#x27;s a tiny function, written in ANSI C, so if you&#x27;re really concerned about this, just include it with your program. It&#x27;s an extension to the standard C <i>library</i>, not to C itself.",
+    "time": 1544878570,
+    "type": "comment"
+  },
+  {
+    "by": "beefhash",
+    "id": 18688544,
+    "kids": [
+      18688772
+    ],
+    "parent": 18688200,
+    "text": "Except then you have the issue about compilers complaining about double-declarations of the function, meaning you&#x27;ll either have a lot of warning spam on every #include or now hard require some kind of header defines for HAVE_STRSEP. Once you go that way, there&#x27;s no going back and it&#x27;s only gonna become more and more.",
+    "time": 1544885189,
+    "type": "comment"
+  },
+  {
+    "by": "tptacek",
+    "id": 18688772,
+    "parent": 18688544,
+    "text": "People have been including strsep in packages since the 1990s (people used to include their own snprintfs, ffs). If you&#x27;re really this freaked out about it, call your local copy &quot;mystrsep&quot; or something like that.<p>You know what else isn&#x27;t <i>in POSIX</i>? All the rest of your C code.",
+    "time": 1544888824,
+    "type": "comment"
+  },
+  {
+    "by": "beefhash",
+    "id": 18688126,
+    "kids": [
+      18688136
+    ],
+    "parent": 18688093,
+    "text": "In fact, it&#x27;s not even in <i>POSIX</i>.",
+    "time": 1544876748,
+    "type": "comment"
+  },
+  {
+    "by": "teddyh",
+    "id": 18688136,
+    "kids": [
+      18688244
+    ],
+    "parent": 18688126,
+    "text": "To quote the GNU C library manual: \u201c<i>This function was introduced in 4.3BSD and therefore is widely available.</i>\u201d\u00b9<p>1. <a href=\"https:&#x2F;&#x2F;www.gnu.org&#x2F;software&#x2F;libc&#x2F;manual&#x2F;html_node&#x2F;Finding-Tokens-in-a-String.html#index-strsep\" rel=\"nofollow\">https:&#x2F;&#x2F;www.gnu.org&#x2F;software&#x2F;libc&#x2F;manual&#x2F;html_node&#x2F;Finding-T...</a>",
+    "time": 1544876949,
+    "type": "comment"
+  },
+  {
+    "by": "johannes1234321",
+    "id": 18688244,
+    "parent": 18688136,
+    "text": "Widely except Windows and different embedded platforms etc.",
+    "time": 1544879295,
+    "type": "comment"
+  },
+  {
+    "by": "satyenr",
+    "id": 18691915,
+    "parent": 18687774,
+    "text": "&gt; Next, strtok is not thread-safe. That&#x27;s because it uses a static buffer internally. So, you should take care that only one thread in your program calls strtok at a time.<p>I wonder why strtok() does not use an output parameter similar to scanf() \u2014 and return the number of tokens. Something like:<p><pre><code>  int strtok(char *str, char *delim, char **tokens);\n</code></pre>\nGranted, it would involve dynamic memory allocation and the implementation that immediately comes to mind would be less efficient than the current implementation, but surely it\u2019s worth eliminating the kind of bugs the current strtok() can introduce?<p>Does anyone here have the historical prospective?",
+    "time": 1544939132,
+    "type": "comment"
+  },
+  {
+    "by": "megous",
+    "id": 18689592,
+    "parent": 18687774,
+    "text": "Other approach from library calls and flex is re2c. It preprocesses the source code and inlines regular expression parsing where you needed. It&#x27;s very powerful in combination with goto.",
+    "time": 1544898148,
+    "type": "comment"
+  },
+  {
+    "by": "saagarjha",
+    "id": 18689629,
+    "parent": 18687774,
+    "text": "<p><pre><code>  str = (char *) malloc(sizeof(char) * (strlen(TESTSTRING)+1));\n\n  strcpy(str,TESTSTRING);\n</code></pre>\nstr = strdup(TESTSTRING)?",
+    "time": 1544898627,
+    "type": "comment"
+  },
+  {
+    "by": "rurban",
+    "id": 18688546,
+    "parent": 18687774,
+    "text": "AFAIK strtok has restrict on both args since C99. And the safe variants strtok_s and esp. wcstok_s are missing. Strings are unicode nowadays, not ASCII.<p><a href=\"https:&#x2F;&#x2F;en.cppreference.com&#x2F;w&#x2F;c&#x2F;string&#x2F;byte&#x2F;strtok\" rel=\"nofollow\">https:&#x2F;&#x2F;en.cppreference.com&#x2F;w&#x2F;c&#x2F;string&#x2F;byte&#x2F;strtok</a>",
+    "time": 1544885211,
+    "type": "comment"
+  },
+  {
+    "by": "bsenftner",
+    "id": 18688559,
+    "kids": [
+      18690040
+    ],
+    "parent": 18687774,
+    "text": "...And then the application is required to implement variable length characters, a la Unicode, and you start your strings logic all over...",
+    "time": 1544885318,
+    "type": "comment"
+  },
+  {
+    "by": "syrrim",
+    "id": 18690040,
+    "kids": [
+      18693399
+    ],
+    "parent": 18688559,
+    "text": "As long as you&#x27;re fine with ascii delimiters, strtok et al. work fine for utf-8 strings.",
+    "time": 1544903670,
+    "type": "comment"
+  },
+  {
+    "by": "bsenftner",
+    "id": 18693399,
+    "parent": 18690040,
+    "text": "Would you happen to be aware of good Unicode normalization function&#x2F;lib in C&#x2F;C++?",
+    "time": 1544973487,
+    "type": "comment"
+  },
+  {
+    "by": "the_clarence",
+    "id": 18689250,
+    "parent": 18687774,
+    "text": "Problem is that your token string is going to be quite large. Is there a built-in solution for when tokens are just single chars?",
+    "time": 1544894490,
+    "type": "comment"
+  },
+  {
+    "by": "setquk",
+    "id": 18688118,
+    "parent": 18687774,
+    "text": "I just use flex. You don\u2019t have to ship flex as a dependency either.",
+    "time": 1544876608,
+    "type": "comment"
+  },
+  {
+    "by": "alexandernst",
+    "id": 18689192,
+    "parent": 18687774,
+    "text": "How about just using a properly suited language por string manipulation?",
+    "time": 1544893700,
+    "type": "comment"
+  }
+]
